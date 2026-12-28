@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Knowledge Desk</title>
+
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+
+<body>
+
+    <div class="app">
+
+        <aside class="sidebar">
+
+            <header class="brand">
+                <h1>Knowledge Desk</h1>
+                <span>Your personal knowledge space</span>
+                <button
+                    id="theme-toggle"
+                    class="theme-toggle"
+                    type="button"
+                    aria-label="Switch to dark mode"
+                    title="Switch theme"
+                >
+                    ☾
+                </button>
+            </header>
+
+            <button id="new-note" class="new-note">
+                + New Note
+            </button>
+
+            <input
+                id="search"
+                class="search"
+                type="search"
+                placeholder="Search notes..."
+            >
+
+            <div class="notes-heading">
+                <span>Your Notes</span>
+                <span id="note-count">0</span>
+            </div>
+
+            <div id="notes-list" class="notes-list"></div>
+
+        </aside>
+
+        <main class="main">
+
+            <div id="empty-state" class="empty-state">
+                <h2>Your knowledge starts here.</h2>
+                <p>Create a note or select an existing one.</p>
+            </div>
+
+            <section id="editor" class="editor" hidden>
+
+                <header class="editor-header">
+
+                    <div>
+                        <span class="editor-label">NOTE EDITOR</span>
+                        <p id="note-status">Unsaved changes</p>
+                    </div>
+
+                    <div class="editor-actions">
+
+                        <button id="delete-note" class="delete-button" type="button">
+                            Delete
+                        </button>
+                        
+                        <button id="save-note" class="save-button" type="submit" form="note-form">
+                            Save Note
+                        </button>
+
+                    </div>
+
+                </header>
+
+                <form id="note-form">
+
+                    <input
+                        id="note-title"
+                        class="title-input"
+                        type="text"
+                        placeholder="Untitled note"
+                        required
+                    >
+
+                    <textarea
+                        id="note-content"
+                        class="content-input"
+                        placeholder="Start writing..."
+                    ></textarea>
+
+                    <div class="tag-section">
+
+                        <div class="tag-heading">Tags</div>
+
+                        <div id="note-tags" class="note-tags"></div>
+
+                        <div class="tag-input-row">
+                            <input
+                                id="tag-input"
+                                class="tag-input"
+                                type="text"
+                                maxlength="50"
+                                placeholder="Add a tag..."
+                                disabled
+                            >
+
+                            <button
+                                id="add-tag"
+                                class="add-tag-button"
+                                type="button"
+                                disabled
+                            >
+                                Add
+                            </button>
+                        </div>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script type="module" src="./js/app.mjs"></script>
+
+</body>
+</html>
