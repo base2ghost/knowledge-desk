@@ -1,13 +1,14 @@
-
 import {
     getNotes,
     createNote,
     updateNote,
     deleteNote,
-    getNoteTags,
+    getTags,
     addTagToNote,
     removeTagFromNote
 } from "./api.mjs";
+
+import { filterNotes } from "./notes.mjs";
 
 
 // --------------------------------------------------
@@ -26,57 +27,26 @@ function findElement(...selectors) {
     return null;
 }
 
-const notesList = findElement(
-    "#notes-list",
-    "#note-list",
-    ".notes-list",
-    ".note-list"
-);
-
-const newNoteButton = findElement(
-    "#new-note",
-    "#new-note-button",
-    ".new-note-button"
-);
-
-const searchInput = findElement(
-    "#search-input",
-    "#search-notes",
-    "#search"
-);
-
+const notesList = findElement("#notes-list", "#note-list", ".notes-list", ".note-list");
+const newNoteButton = findElement("#new-note", "#new-note-button", ".new-note-button");
+const searchInput = findElement("#search-input", "#search-notes", "#search");
+const noteCount = findElement("#note-count");
+const tagFilters = findElement("#tag-filters");
 const noteForm = findElement("#note-form");
-
-const titleInput = findElement(
-    "#note-title",
-    "#title"
-);
-
-const contentInput = findElement(
-    "#note-content",
-    "#content"
-);
-
+const titleInput = findElement("#note-title", "#title");
+const contentInput = findElement("#note-content", "#content");
 const noteTags = findElement("#note-tags");
-const tagInput = findElement("#tag-input");
 const addTagButton = findElement("#add-tag");
-
+const tagPopover = findElement("#tag-popover");
+const availableTags = findElement("#available-tags");
+const tagInput = findElement("#tag-input");
+const createTagButton = findElement("#create-tag");
 const saveButton = findElement("#save-note");
-
-const deleteButton = findElement(
-    "#delete-note",
-    "#delete-button"
-);
-
-const editor = findElement(
-    "#editor",
-    ".editor"
-);
-
-const emptyState = findElement(
-    "#empty-state",
-    ".empty-state"
-);
+const deleteButton = findElement("#delete-note", "#delete-button");
+const editor = findElement("#editor", ".editor");
+const emptyState = findElement("#empty-state", ".empty-state");
+const statusElement = findElement("#note-status", "#save-status", "#editor-status");
+const themeToggle = findElement("#theme-toggle");
 
 
 // --------------------------------------------------
@@ -84,33 +54,23 @@ const emptyState = findElement(
 // --------------------------------------------------
 
 let notes = [];
-
+let allTags = [];
 let selectedNoteId = null;
-
 let isNewNote = false;
 let isDirty = false;
 let isLoading = false;
-
+let isSaving = false;
 let selectedTags = [];
+let isTagPopoverOpen = false;
+
+// A left-click includes a tag; a right-click excludes it.
+const includedTagIds = new Set();
+const excludedTagIds = new Set();
 
 
 // --------------------------------------------------
-// STATUS
+// STATUS AND NORMALIZATION
 // --------------------------------------------------
-
-let statusElement = findElement(
-    "#note-status",
-    "#save-status",
-    "#editor-status"
-);
-
-if (!statusElement && editor) {
-    statusElement = document.createElement("div");
-    statusElement.id = "save-status";
-    statusElement.className = "save-status";
-
-    editor.prepend(statusElement);
-}
 
 function setStatus(message, state = "normal") {
     if (!statusElement) return;
@@ -119,50 +79,13 @@ function setStatus(message, state = "normal") {
     statusElement.dataset.state = state;
 }
 
-// --------------------------------------------------
-// THEME
-// --------------------------------------------------
-
-const themeToggle = document.querySelector("#theme-toggle");
-
-function setTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-
-    const darkMode = theme === "dark";
-
-    if (themeToggle) {
-        themeToggle.textContent = darkMode ? "☀" : "☾";
-
-        themeToggle.setAttribute(
-            "aria-label",
-            darkMode ? "Switch to light mode" : "Switch to dark mode"
-        );
-    }
-
-    localStorage.setItem("knowledge-desk-theme", theme);
-}
-
-const savedTheme = localStorage.getItem("knowledge-desk-theme");
-
-setTheme(savedTheme === "dark" ? "dark" : "light");
-
-themeToggle?.addEventListener("click", () => {
-    const currentTheme = document.documentElement.dataset.theme;
-
-    setTheme(currentTheme === "dark" ? "light" : "dark");
-});
-
-// --------------------------------------------------
-// RESPONSE HANDLING
-// --------------------------------------------------
-
-function normalizeNotes(response) {
+function normalizeCollection(response, collectionName, description) {
     if (Array.isArray(response)) {
         return response;
     }
 
-    if (Array.isArray(response?.notes)) {
-        return response.notes;
+    if (Array.isArray(response?.[collectionName])) {
+        return response[collectionName];
     }
 
     if (Array.isArray(response?.items)) {
@@ -173,7 +96,15 @@ function normalizeNotes(response) {
         return response.data;
     }
 
-    throw new Error("The API returned an unexpected notes response.");
+    throw new Error(`The API returned an unexpected ${description} response.`);
+}
+
+function normalizeNotes(response) {
+    return normalizeCollection(response, "notes", "notes");
+}
+
+function normalizeTags(response) {
+    return normalizeCollection(response, "tags", "tags");
 }
 
 function normalizeNote(response) {
@@ -186,36 +117,161 @@ function normalizeNote(response) {
     return note;
 }
 
+function mergeTags(...tagGroups) {
+    const uniqueTags = new Map();
+
+    for (const group of tagGroups) {
+        for (const tag of group ?? []) {
+            if (tag?.id === undefined || tag?.id === null || !tag?.name) {
+                continue;
+            }
+
+            uniqueTags.set(String(tag.id), tag);
+        }
+    }
+
+    return [...uniqueTags.values()].sort((first, second) =>
+        first.name.localeCompare(second.name, undefined, { sensitivity: "base" })
+    );
+}
+
+function updateTagCatalog() {
+    allTags = mergeTags(allTags, ...notes.map(note => note.tags ?? []));
+}
+
 
 // --------------------------------------------------
-// NOTES LIST
+// THEME
 // --------------------------------------------------
+
+function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+
+    const darkMode = theme === "dark";
+
+    if (themeToggle) {
+        themeToggle.textContent = darkMode ? "☀" : "☾";
+        themeToggle.setAttribute(
+            "aria-label",
+            darkMode ? "Switch to light mode" : "Switch to dark mode"
+        );
+    }
+
+    try {
+        localStorage.setItem("knowledge-desk-theme", theme);
+    } catch (error) {
+        console.warn("The selected theme could not be saved:", error);
+    }
+}
+
+let savedTheme = "light";
+
+try {
+    savedTheme = localStorage.getItem("knowledge-desk-theme") ?? "light";
+} catch (error) {
+    console.warn("The saved theme could not be read:", error);
+}
+
+setTheme(savedTheme === "dark" ? "dark" : "light");
+
+themeToggle?.addEventListener("click", () => {
+    const currentTheme = document.documentElement.dataset.theme;
+    setTheme(currentTheme === "dark" ? "light" : "dark");
+});
+
+
+// --------------------------------------------------
+// SIDEBAR TAG FILTERS AND NOTES LIST
+// --------------------------------------------------
+
+function renderTagFilters() {
+    if (!tagFilters) return;
+
+    tagFilters.replaceChildren();
+
+    for (const tag of allTags) {
+        const tagId = String(tag.id);
+        const isIncluded = includedTagIds.has(tagId);
+        const isExcluded = excludedTagIds.has(tagId);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tag-filter-chip";
+        button.textContent = tag.name;
+        button.dataset.filterState = isIncluded
+            ? "included"
+            : isExcluded
+                ? "excluded"
+                : "none";
+        button.setAttribute("aria-pressed", String(isIncluded || isExcluded));
+        button.setAttribute(
+            "aria-label",
+            `${tag.name}: ${isIncluded ? "included" : isExcluded ? "excluded" : "not filtered"}. Left-click to include; right-click to exclude.`
+        );
+        button.title = isIncluded
+            ? "Included — click to clear"
+            : isExcluded
+                ? "Excluded — click to include"
+                : "Left-click to include; right-click to exclude";
+
+        button.addEventListener("click", () => {
+            toggleTagFilter(tagId, "include");
+        });
+
+        button.addEventListener("contextmenu", event => {
+            event.preventDefault();
+            toggleTagFilter(tagId, "exclude");
+        });
+
+        tagFilters.append(button);
+    }
+}
+
+function toggleTagFilter(tagId, mode) {
+    if (mode === "exclude") {
+        includedTagIds.delete(tagId);
+
+        if (excludedTagIds.has(tagId)) {
+            excludedTagIds.delete(tagId);
+        } else {
+            excludedTagIds.add(tagId);
+        }
+    } else {
+        excludedTagIds.delete(tagId);
+
+        if (includedTagIds.has(tagId)) {
+            includedTagIds.delete(tagId);
+        } else {
+            includedTagIds.add(tagId);
+        }
+    }
+
+    renderTagFilters();
+    renderNotes();
+}
 
 function renderNotes() {
     if (!notesList) return;
 
     notesList.replaceChildren();
 
-    const noteCount = document.querySelector("#note-count");
+    const query = searchInput?.value.trim() ?? "";
+    const filteredNotes = filterNotes(
+        notes,
+        query,
+        [...includedTagIds],
+        [...excludedTagIds]
+    );
 
     if (noteCount) {
-        noteCount.textContent = notes.length;
+        noteCount.textContent = `${filteredNotes.length} / ${notes.length}`;
     }
-
-    const query = searchInput?.value.trim().toLowerCase() ?? "";
-
-    const filteredNotes = notes.filter(note => {
-        return (
-            note.title?.toLowerCase().includes(query) ||
-            note.content?.toLowerCase().includes(query)
-        );
-    });
 
     for (const note of filteredNotes) {
         const button = document.createElement("button");
-
         button.type = "button";
         button.className = "note-item";
+        button.setAttribute("aria-pressed", String(note.id === selectedNoteId));
 
         if (note.id === selectedNoteId) {
             button.classList.add("active");
@@ -231,6 +287,21 @@ function renderNotes() {
 
         button.append(title, preview);
 
+        const noteTagList = document.createElement("span");
+        noteTagList.className = "note-item-tags";
+        noteTagList.setAttribute("aria-label", "Note tags");
+
+        for (const tag of note.tags ?? []) {
+            const chip = document.createElement("span");
+            chip.className = "note-item-tag";
+            chip.textContent = tag.name;
+            noteTagList.append(chip);
+        }
+
+        if (noteTagList.childElementCount > 0) {
+            button.append(noteTagList);
+        }
+
         button.addEventListener("click", () => {
             selectNote(note.id);
         });
@@ -241,7 +312,7 @@ function renderNotes() {
 
 
 // --------------------------------------------------
-// NOTE TAGS
+// EDITOR TAGS AND TAG PICKER
 // --------------------------------------------------
 
 function renderTags() {
@@ -254,17 +325,15 @@ function renderTags() {
         chip.className = "tag-chip";
 
         const name = document.createElement("span");
+        name.className = "tag-chip-name";
         name.textContent = tag.name;
 
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "tag-remove";
         removeButton.textContent = "×";
-        removeButton.setAttribute(
-            "aria-label",
-            `Remove ${tag.name} tag`
-        );
-
+        removeButton.setAttribute("aria-label", `Remove ${tag.name} tag`);
+        removeButton.title = `Remove ${tag.name}`;
         removeButton.addEventListener("click", () => {
             removeCurrentTag(tag.id);
         });
@@ -274,16 +343,65 @@ function renderTags() {
     }
 }
 
+function renderAvailableTags() {
+    if (!availableTags) return;
+
+    availableTags.replaceChildren();
+
+    const assignedIds = new Set(selectedTags.map(tag => String(tag.id)));
+    const unassignedTags = allTags.filter(tag => !assignedIds.has(String(tag.id)));
+
+    if (unassignedTags.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "no-available-tags";
+        emptyMessage.textContent = "No other tags available.";
+        availableTags.append(emptyMessage);
+        return;
+    }
+
+    for (const tag of unassignedTags) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "available-tag-option";
+        button.textContent = `+ ${tag.name}`;
+        button.addEventListener("click", () => {
+            addCurrentTag(tag.name);
+        });
+        availableTags.append(button);
+    }
+}
+
+function setTagPopoverOpen(open, { returnFocus = false } = {}) {
+    isTagPopoverOpen = Boolean(open);
+
+    if (tagPopover) {
+        tagPopover.hidden = !isTagPopoverOpen;
+    }
+
+    if (addTagButton) {
+        addTagButton.setAttribute("aria-expanded", String(isTagPopoverOpen));
+    }
+
+    if (isTagPopoverOpen) {
+        renderAvailableTags();
+        tagInput?.focus();
+    } else if (returnFocus) {
+        addTagButton?.focus();
+    }
+}
+
+function toggleTagPopover() {
+    if (isNewNote || selectedNoteId === null) return;
+    setTagPopoverOpen(!isTagPopoverOpen);
+}
+
 
 // --------------------------------------------------
-// EDITOR
+// EDITOR RENDERING
 // --------------------------------------------------
 
 function renderEditor() {
-    const selectedNote = notes.find(
-        note => note.id === selectedNoteId
-    );
-
+    const selectedNote = notes.find(note => note.id === selectedNoteId);
     const hasSelection = isNewNote || Boolean(selectedNote);
 
     if (editor) {
@@ -295,17 +413,19 @@ function renderEditor() {
     }
 
     if (!hasSelection) {
+        setTagPopoverOpen(false);
         return;
     }
 
     if (isNewNote) {
         titleInput.value = "";
         contentInput.value = "";
+        selectedTags = [];
         setStatus("New note", "dirty");
     } else {
         titleInput.value = selectedNote.title ?? "";
         contentInput.value = selectedNote.content ?? "";
-
+        selectedTags = selectedNote.tags ?? [];
         setStatus("Saved", "saved");
     }
 
@@ -313,23 +433,18 @@ function renderEditor() {
         deleteButton.hidden = isNewNote;
     }
 
-    if (tagInput) {
-        tagInput.disabled = isNewNote;
-        tagInput.placeholder = isNewNote
-            ? "Save the note before adding tags..."
-            : "Add a tag...";
-    }
-
     if (addTagButton) {
-        addTagButton.disabled = isNewNote;
+        addTagButton.disabled = isNewNote || selectedNoteId === null;
     }
 
     renderTags();
-
+    renderAvailableTags();
+    setTagPopoverOpen(false);
     isDirty = false;
 }
 
 function render() {
+    renderTagFilters();
     renderNotes();
     renderEditor();
 }
@@ -344,126 +459,96 @@ function canLeaveEditor() {
         return true;
     }
 
-    return window.confirm(
-        "You have unsaved changes. Discard them?"
-    );
+    return window.confirm("You have unsaved changes. Discard them?");
 }
 
 function markDirty() {
     isDirty = true;
-
     setStatus("Unsaved changes", "dirty");
 }
 
 
 // --------------------------------------------------
-// SELECT NOTE
+// SELECT / DESELECT / CREATE NOTE
 // --------------------------------------------------
 
 function selectNote(noteId) {
-    if (!canLeaveEditor()) {
-        return;
-    }
+    if (!canLeaveEditor()) return;
 
     selectedNoteId = noteId;
     isNewNote = false;
-    selectedTags = [];
+    selectedTags = notes.find(note => note.id === noteId)?.tags ?? [];
 
     render();
-    loadNoteTags(noteId);
 }
 
-
-// --------------------------------------------------
-// DESELECT NOTE
-// --------------------------------------------------
-
 function deselectNote() {
-    if (!canLeaveEditor()) {
-        return;
-    }
+    if (!canLeaveEditor()) return;
 
     selectedNoteId = null;
     isNewNote = false;
     selectedTags = [];
     isDirty = false;
+    setTagPopoverOpen(false);
 
     render();
 }
 
-
-// --------------------------------------------------
-// NEW NOTE
-// --------------------------------------------------
-
 function startNewNote() {
-    if (!canLeaveEditor()) {
-        return;
-    }
+    if (!canLeaveEditor()) return;
 
     selectedNoteId = null;
     isNewNote = true;
     selectedTags = [];
+    setTagPopoverOpen(false);
 
     render();
     titleInput?.focus();
 }
 
 
-async function loadNoteTags(noteId) {
-    try {
-        const tags = await getNoteTags(noteId);
-
-        // Ignore an older response if the user selected another note.
-        if (selectedNoteId !== noteId || isNewNote) {
-            return;
-        }
-
-        selectedTags = tags;
-        renderTags();
-
-    } catch (error) {
-        if (selectedNoteId !== noteId || isNewNote) {
-            return;
-        }
-
-        console.error("Failed to load note tags:", error);
-
-        setStatus(
-            `Could not load tags: ${error.message}`,
-            "error"
-        );
-    }
-}
-
-
 // --------------------------------------------------
-// LOAD NOTES
+// LOAD NOTES AND TAG DATA
 // --------------------------------------------------
 
 async function loadNotes() {
     if (isLoading) return;
 
     isLoading = true;
-
     setStatus("Loading notes...", "loading");
 
     try {
-        const response = await getNotes();
+        const [notesResult, tagsResult] = await Promise.allSettled([
+            getNotes({ includeTags: true }),
+            getTags()
+        ]);
 
-        notes = normalizeNotes(response);
+        if (notesResult.status === "rejected") {
+            throw notesResult.reason;
+        }
 
-        // Loading the notes list must not implicitly open a note.
-        // The user selects a note explicitly.
+        notes = normalizeNotes(notesResult.value).map(note => ({
+            ...note,
+            tags: normalizeTags(note.tags ?? [])
+        }));
+
+        // The dashboard always starts with the welcome state; loading data
+        // must never implicitly select the first note.
         selectedNoteId = null;
         isNewNote = false;
         selectedTags = [];
+        includedTagIds.clear();
+        excludedTagIds.clear();
 
-        render();
-
-        if (selectedNoteId !== null) {
-            await loadNoteTags(selectedNoteId);
+        if (tagsResult.status === "fulfilled") {
+            allTags = normalizeTags(tagsResult.value);
+        } else {
+            console.warn("Could not load the tag catalog:", tagsResult.reason);
+            allTags = [];
         }
+
+        updateTagCatalog();
+        render();
 
         if (notes.length === 0) {
             setStatus("No notes yet", "normal");
@@ -471,12 +556,7 @@ async function loadNotes() {
 
     } catch (error) {
         console.error("Failed to load notes:", error);
-
-        setStatus(
-            `Could not load notes: ${error.message}`,
-            "error"
-        );
-
+        setStatus(`Could not load notes: ${error.message}`, "error");
     } finally {
         isLoading = false;
     }
@@ -502,38 +582,33 @@ async function saveCurrentNote() {
         return;
     }
 
-    if (saveButton) {
-        saveButton.disabled = true;
-    }
+    if (isSaving) return;
+
+    isSaving = true;
+    if (saveButton) saveButton.disabled = true;
+
+    const creating = isNewNote;
+    const noteId = selectedNoteId;
 
     try {
         let savedNote;
 
-        if (isNewNote) {
-            const response = await createNote({
-                title,
-                content
-            });
-
-            savedNote = normalizeNote(response);
-
+        if (creating) {
+            const response = await createNote({ title, content });
+            savedNote = {
+                ...normalizeNote(response),
+                tags: []
+            };
             notes.unshift(savedNote);
-
         } else {
-            const response = await updateNote(
-                selectedNoteId,
-                {
-                    title,
-                    content
-                }
-            );
+            const response = await updateNote(noteId, { title, content });
+            const previousNote = notes.find(note => note.id === noteId);
+            savedNote = {
+                ...normalizeNote(response),
+                tags: previousNote?.tags ?? selectedTags
+            };
 
-            savedNote = normalizeNote(response);
-
-            const index = notes.findIndex(
-                note => note.id === selectedNoteId
-            );
-
+            const index = notes.findIndex(note => note.id === noteId);
             if (index !== -1) {
                 notes[index] = savedNote;
             }
@@ -541,41 +616,33 @@ async function saveCurrentNote() {
 
         selectedNoteId = savedNote.id;
         isNewNote = false;
+        selectedTags = savedNote.tags ?? [];
         isDirty = false;
 
-        renderNotes();
-        renderEditor();
-
+        render();
         setStatus("Saved successfully", "saved");
 
         saveButton?.classList.add("save-success");
-
         window.setTimeout(() => {
             saveButton?.classList.remove("save-success");
         }, 600);
 
     } catch (error) {
         console.error("Failed to save note:", error);
-
-        setStatus(
-            `Save failed: ${error.message}`,
-            "error"
-        );
-
+        setStatus(`Save failed: ${error.message}`, "error");
     } finally {
-        if (saveButton) {
-            saveButton.disabled = false;
-        }
+        isSaving = false;
+        if (saveButton) saveButton.disabled = false;
     }
 }
 
 
 // --------------------------------------------------
-// ADD / REMOVE TAGS
+// ADD / REMOVE NOTE TAGS
 // --------------------------------------------------
 
-async function addCurrentTag() {
-    const name = tagInput?.value.trim();
+async function addCurrentTag(rawName) {
+    const name = String(rawName ?? tagInput?.value ?? "").trim();
 
     if (!name) {
         setStatus("Enter a tag name.", "error");
@@ -590,75 +657,75 @@ async function addCurrentTag() {
 
     const noteId = selectedNoteId;
 
-    if (addTagButton) {
-        addTagButton.disabled = true;
-    }
+    if (createTagButton) createTagButton.disabled = true;
+    if (addTagButton) addTagButton.disabled = true;
 
     try {
         const tag = await addTagToNote(noteId, name);
+        const note = notes.find(item => item.id === noteId);
+
+        if (note) {
+            note.tags = mergeTags(note.tags ?? [], [tag]);
+        }
+
+        allTags = mergeTags(allTags, [tag]);
 
         if (selectedNoteId !== noteId || isNewNote) {
+            renderTagFilters();
+            renderNotes();
             return;
         }
 
-        if (!selectedTags.some(item => item.id === tag.id)) {
-            selectedTags.push(tag);
-            selectedTags.sort((a, b) =>
-                a.name.localeCompare(b.name)
-            );
-        }
-
-        if (tagInput) {
-            tagInput.value = "";
-        }
+        selectedTags = mergeTags(selectedTags, [tag]);
+        if (tagInput) tagInput.value = "";
 
         renderTags();
-        setStatus("Tag added", "saved");
+        renderAvailableTags();
+        renderTagFilters();
+        renderNotes();
+        setStatus("Tag added and assigned", "saved");
 
     } catch (error) {
         console.error("Failed to add tag:", error);
-
-        setStatus(
-            `Could not add tag: ${error.message}`,
-            "error"
-        );
-
+        setStatus(`Could not add tag: ${error.message}`, "error");
     } finally {
+        if (createTagButton) createTagButton.disabled = false;
         if (addTagButton) {
             addTagButton.disabled = isNewNote || selectedNoteId === null;
         }
     }
 }
 
-
 async function removeCurrentTag(tagId) {
-    if (selectedNoteId === null || isNewNote) {
-        return;
-    }
+    if (selectedNoteId === null || isNewNote) return;
 
     const noteId = selectedNoteId;
 
     try {
         await removeTagFromNote(noteId, tagId);
 
+        const note = notes.find(item => item.id === noteId);
+        if (note) {
+            note.tags = (note.tags ?? []).filter(tag => String(tag.id) !== String(tagId));
+        }
+
         if (selectedNoteId !== noteId || isNewNote) {
+            renderNotes();
             return;
         }
 
         selectedTags = selectedTags.filter(
-            tag => tag.id !== tagId
+            tag => String(tag.id) !== String(tagId)
         );
 
         renderTags();
+        renderAvailableTags();
+        renderNotes();
         setStatus("Tag removed", "saved");
 
     } catch (error) {
         console.error("Failed to remove tag:", error);
-
-        setStatus(
-            `Could not remove tag: ${error.message}`,
-            "error"
-        );
+        setStatus(`Could not remove tag: ${error.message}`, "error");
     }
 }
 
@@ -668,49 +735,36 @@ async function removeCurrentTag(tagId) {
 // --------------------------------------------------
 
 async function deleteCurrentNote() {
-    if (isNewNote || selectedNoteId === null) {
-        return;
-    }
+    if (isNewNote || selectedNoteId === null) return;
 
-    const confirmed = window.confirm(
-        "Are you sure you want to delete this note?"
-    );
-
+    const noteId = selectedNoteId;
+    const confirmed = window.confirm("Are you sure you want to delete this note?");
     if (!confirmed) return;
 
-    if (deleteButton) {
-        deleteButton.disabled = true;
-    }
+    if (deleteButton) deleteButton.disabled = true;
 
     try {
-        await deleteNote(selectedNoteId);
+        await deleteNote(noteId);
 
-        notes = notes.filter(
-            note => note.id !== selectedNoteId
-        );
+        notes = notes.filter(note => note.id !== noteId);
 
-        // Do not automatically open another note after deletion.
-        selectedNoteId = null;
-        isNewNote = false;
-        isDirty = false;
-        selectedTags = [];
+        if (selectedNoteId === noteId) {
+            selectedNoteId = null;
+            isNewNote = false;
+            isDirty = false;
+            selectedTags = [];
+            setTagPopoverOpen(false);
+        }
 
+        updateTagCatalog();
         render();
-
         setStatus("Note deleted", "saved");
 
     } catch (error) {
         console.error("Failed to delete note:", error);
-
-        setStatus(
-            `Delete failed: ${error.message}`,
-            "error"
-        );
-
+        setStatus(`Delete failed: ${error.message}`, "error");
     } finally {
-        if (deleteButton) {
-            deleteButton.disabled = false;
-        }
+        if (deleteButton) deleteButton.disabled = false;
     }
 }
 
@@ -725,45 +779,47 @@ noteForm?.addEventListener("submit", event => {
 });
 
 newNoteButton?.addEventListener("click", startNewNote);
+addTagButton?.addEventListener("click", toggleTagPopover);
+createTagButton?.addEventListener("click", () => addCurrentTag());
+deleteButton?.addEventListener("click", deleteCurrentNote);
+searchInput?.addEventListener("input", renderNotes);
+titleInput?.addEventListener("input", markDirty);
+contentInput?.addEventListener("input", markDirty);
 
-// Escape closes the current editor without changing the note list.
-// The existing unsaved-changes confirmation is respected.
-window.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || event.defaultPrevented) {
-        return;
+tagInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        addCurrentTag();
     }
+});
 
-    // Preserve Escape's native behavior in the sidebar search and tag input.
+// Close the tag picker when the user clicks elsewhere.
+document.addEventListener("pointerdown", event => {
+    if (!isTagPopoverOpen) return;
+
+    const target = event.target;
     if (
-        event.target instanceof Element &&
-        event.target.closest("#search, #search-input, #search-notes, #tag-input")
+        target instanceof Node &&
+        !tagPopover?.contains(target) &&
+        !addTagButton?.contains(target)
     ) {
+        setTagPopoverOpen(false);
+    }
+});
+
+// Escape first closes the tag picker. A subsequent Escape deselects the note.
+window.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+
+    if (isTagPopoverOpen) {
+        event.preventDefault();
+        setTagPopoverOpen(false, { returnFocus: true });
         return;
     }
 
     if (selectedNoteId !== null || isNewNote) {
         event.preventDefault();
         deselectNote();
-    }
-});
-
-deleteButton?.addEventListener(
-    "click",
-    deleteCurrentNote
-);
-
-searchInput?.addEventListener("input", renderNotes);
-
-titleInput?.addEventListener("input", markDirty);
-
-contentInput?.addEventListener("input", markDirty);
-
-addTagButton?.addEventListener("click", addCurrentTag);
-
-tagInput?.addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-        event.preventDefault();
-        addCurrentTag();
     }
 });
 
@@ -784,5 +840,8 @@ if (!notesList || !noteForm || !titleInput || !contentInput) {
         "Knowledge Desk could not initialize: required HTML elements are missing."
     );
 } else {
+    // The initial selection is deliberately empty; notes are only opened
+    // after an explicit click in the sidebar.
+    render();
     loadNotes();
 }

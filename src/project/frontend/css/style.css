@@ -284,6 +284,86 @@ textarea:focus-visible {
 
 
 /* ==================================================
+   TAG FILTERS
+================================================== */
+
+.tag-filter-section {
+    flex-shrink: 0;
+    margin-top: -7px;
+    margin-bottom: 30px;
+}
+
+.tag-filter-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: .45px;
+}
+
+.tag-filter-hint {
+    font-size: 10px;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.tag-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    min-height: 27px;
+}
+
+.tag-filter-chip,
+.note-item-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--hover-background);
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+    transition:
+        background var(--ease),
+        color var(--ease),
+        border-color var(--ease);
+}
+
+.tag-filter-chip:hover {
+    color: var(--ink);
+    border-color: var(--muted);
+}
+
+.tag-filter-chip[data-filter-state="included"] {
+    color: var(--ink);
+    border-color: var(--accent);
+    background: var(--active-background);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tag-filter-chip[data-filter-state="excluded"] {
+    color: #b94a48;
+    border-color: #d98b89;
+    background: #fff0ef;
+    text-decoration: line-through;
+}
+
+[data-theme="dark"] .tag-filter-chip[data-filter-state="excluded"] {
+    color: #ff9a96;
+    border-color: #99514f;
+    background: #452b2d;
+}
+
+
+/* ==================================================
    NOTES LIST
 ================================================== */
 
@@ -361,6 +441,18 @@ textarea:focus-visible {
     text-overflow: ellipsis;
 
     background: transparent;
+}
+
+.note-item-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 9px;
+}
+
+.note-item-tag {
+    padding: 4px 7px;
+    font-size: 10px;
 }
 
 
@@ -652,7 +744,7 @@ textarea:focus-visible {
 
         width: 100%;
         height: auto;
-        max-height: 35dvh;
+        max-height: 48dvh;
 
         padding: 20px;
 
@@ -764,44 +856,60 @@ textarea:focus-visible {
 }
 
 /* ==================================================
-   NOTE TAGS
+   EDITOR TAG TOOLBAR
 ================================================== */
 
-.tag-section {
+.note-tags-toolbar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
     flex-shrink: 0;
-    margin-top: 20px;
+    min-height: 45px;
+    padding: 0 0 14px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--line);
 }
 
 .tag-heading {
+    flex-shrink: 0;
     color: var(--muted);
-    font-size: 12px;
-    margin-bottom: 10px;
+    font-size: 10px;
+    letter-spacing: .8px;
 }
 
 .note-tags {
     display: flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
+    align-items: center;
     gap: 7px;
-    margin-bottom: 10px;
+    min-width: 0;
+    margin: 0;
 }
 
 .tag-chip {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-
+    max-width: 100%;
     padding: 6px 9px;
-
     border: 1px solid var(--line);
-    border-radius: 6px;
-
+    border-radius: 999px;
     background: var(--hover-background);
     color: var(--ink);
-
     font-size: 12px;
+    line-height: 1.1;
+}
+
+.tag-chip-name {
+    overflow-wrap: anywhere;
 }
 
 .tag-remove {
+    flex-shrink: 0;
     padding: 0;
     background: transparent;
     color: var(--muted);
@@ -813,22 +921,110 @@ textarea:focus-visible {
     color: #e06c75;
 }
 
-.tag-input-row {
+.tag-add-container {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.add-tag-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px dashed var(--muted);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 1;
+    transition:
+        background var(--ease),
+        border-color var(--ease),
+        transform var(--ease);
+}
+
+.add-tag-button:hover {
+    background: var(--hover-background);
+    border-color: var(--ink);
+    transform: rotate(90deg);
+}
+
+.add-tag-button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.tag-popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    z-index: 20;
+    width: min(310px, calc(100vw - 40px));
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 14px 36px #00000020;
+    animation: fade-up 140ms ease both;
+}
+
+.tag-popover-title {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.available-tags {
     display: flex;
-    gap: 8px;
+    flex-direction: column;
+    max-height: 170px;
+    overflow-y: auto;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+}
+
+.available-tag-option {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    font-size: 12px;
+}
+
+.available-tag-option:hover {
+    background: var(--hover-background);
+}
+
+.no-available-tags {
+    padding: 7px 2px 9px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.tag-create-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-top: 9px;
 }
 
 .tag-input {
     flex: 1;
     min-width: 0;
-
-    padding: 9px 11px;
-
+    width: 100%;
+    padding: 8px 9px;
     border: 1px solid var(--line);
     border-radius: 7px;
-
-    background: var(--surface);
+    background: var(--editor-background);
     color: var(--ink);
+    font-size: 12px;
 }
 
 .tag-input::placeholder {
@@ -840,21 +1036,41 @@ textarea:focus-visible {
     outline: none;
 }
 
-.tag-input:disabled {
-    opacity: .55;
-    cursor: not-allowed;
-}
-
-.add-tag-button {
-    padding: 9px 14px;
-
+.create-tag-button {
+    flex-shrink: 0;
+    padding: 8px 11px;
     border-radius: 7px;
-
     background: var(--accent);
     color: #ffffff;
+    font-size: 11px;
 }
 
-.add-tag-button:disabled {
-    opacity: .45;
-    cursor: not-allowed;
+.create-tag-button:hover {
+    filter: brightness(1.12);
+}
+
+.create-tag-button:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+
+/* ==================================================
+   MOBILE TAG LAYOUT
+================================================== */
+
+@media (max-width: 700px) {
+    .tag-filter-section {
+        margin-top: -5px;
+        margin-bottom: 23px;
+    }
+
+    .note-tags-toolbar {
+        margin-bottom: 18px;
+    }
+
+    .tag-popover {
+        left: 0;
+        max-width: calc(100vw - 40px);
+    }
 }

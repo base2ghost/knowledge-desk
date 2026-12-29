@@ -30,7 +30,7 @@
                 </button>
             </header>
 
-            <button id="new-note" class="new-note">
+            <button id="new-note" class="new-note" type="button">
                 + New Note
             </button>
 
@@ -39,11 +39,20 @@
                 class="search"
                 type="search"
                 placeholder="Search notes..."
+                aria-label="Search notes"
             >
+
+            <section class="tag-filter-section" aria-label="Filter notes by tag">
+                <div class="tag-filter-heading">
+                    <span>FILTER BY TAG</span>
+                    <span class="tag-filter-hint">Right-click to exclude</span>
+                </div>
+                <div id="tag-filters" class="tag-filters"></div>
+            </section>
 
             <div class="notes-heading">
                 <span>Your Notes</span>
-                <span id="note-count">0</span>
+                <span id="note-count" aria-live="polite">0 / 0</span>
             </div>
 
             <div id="notes-list" class="notes-list"></div>
@@ -63,7 +72,7 @@
 
                     <div>
                         <span class="editor-label">NOTE EDITOR</span>
-                        <p id="note-status">Unsaved changes</p>
+                        <p id="note-status" role="status" aria-live="polite">Unsaved changes</p>
                     </div>
 
                     <div class="editor-actions">
@@ -71,7 +80,7 @@
                         <button id="delete-note" class="delete-button" type="button">
                             Delete
                         </button>
-                        
+
                         <button id="save-note" class="save-button" type="submit" form="note-form">
                             Save Note
                         </button>
@@ -82,11 +91,53 @@
 
                 <form id="note-form">
 
+                    <div class="note-tags-toolbar">
+                        <span class="tag-heading">TAGS</span>
+
+                        <div id="note-tags" class="note-tags" aria-label="Tags assigned to this note"></div>
+
+                        <div class="tag-add-container">
+                            <button
+                                id="add-tag"
+                                class="add-tag-button"
+                                type="button"
+                                aria-label="Add a tag"
+                                aria-expanded="false"
+                                aria-controls="tag-popover"
+                                title="Add a tag"
+                                disabled
+                            >
+                                +
+                            </button>
+
+                            <div id="tag-popover" class="tag-popover" hidden>
+                                <h3 class="tag-popover-title">Add a tag</h3>
+                                <div id="available-tags" class="available-tags"></div>
+
+                                <div class="tag-create-row">
+                                    <input
+                                        id="tag-input"
+                                        class="tag-input"
+                                        type="text"
+                                        maxlength="50"
+                                        placeholder="Create a new tag..."
+                                        autocomplete="off"
+                                        aria-label="Create a new tag"
+                                    >
+                                    <button id="create-tag" class="create-tag-button" type="button">
+                                        Create
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <input
                         id="note-title"
                         class="title-input"
                         type="text"
                         placeholder="Untitled note"
+                        aria-label="Note title"
                         required
                     >
 
@@ -94,35 +145,8 @@
                         id="note-content"
                         class="content-input"
                         placeholder="Start writing..."
+                        aria-label="Note content"
                     ></textarea>
-
-                    <div class="tag-section">
-
-                        <div class="tag-heading">Tags</div>
-
-                        <div id="note-tags" class="note-tags"></div>
-
-                        <div class="tag-input-row">
-                            <input
-                                id="tag-input"
-                                class="tag-input"
-                                type="text"
-                                maxlength="50"
-                                placeholder="Add a tag..."
-                                disabled
-                            >
-
-                            <button
-                                id="add-tag"
-                                class="add-tag-button"
-                                type="button"
-                                disabled
-                            >
-                                Add
-                            </button>
-                        </div>
-
-                    </div>
 
                 </form>
 
@@ -135,4 +159,5 @@
     <script type="module" src="./js/app.mjs"></script>
 
 </body>
+
 </html>

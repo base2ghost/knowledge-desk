@@ -6,6 +6,7 @@ import {
     updateNote,
     deleteNote,
     searchNotes,
+    filterNotes,
 } from "../js/notes.mjs";
 
 
@@ -14,11 +15,18 @@ const initialNotes = [
         id: 1,
         title: "Python",
         content: "Learning Python",
+        tags: [
+            { id: 1, name: "personal" },
+            { id: 2, name: "work" },
+        ],
     },
     {
         id: 2,
         title: "JavaScript",
         content: "Learning JavaScript",
+        tags: [
+            { id: 1, name: "personal" },
+        ],
     },
 ];
 
@@ -88,6 +96,51 @@ describe("Knowledge Desk — Notes", () => {
         const result = searchNotes(initialNotes, "unknown");
 
         assert.deepEqual(result, []);
+
+    });
+
+
+    test("Include filter matches any selected tag", () => {
+
+        const result = filterNotes(initialNotes, "", ["2"]);
+
+        assert.deepEqual(result.map(note => note.id), [1]);
+
+    });
+
+
+    test("Multiple included tags use OR matching", () => {
+
+        const result = filterNotes(initialNotes, "", [1, 2]);
+
+        assert.deepEqual(result.map(note => note.id), [1, 2]);
+
+    });
+
+
+    test("Exclude filter removes notes with an excluded tag", () => {
+
+        const result = filterNotes(initialNotes, "", [], [1]);
+
+        assert.deepEqual(result, []);
+
+    });
+
+
+    test("Include and exclude filters can be combined", () => {
+
+        const result = filterNotes(initialNotes, "", [1], [2]);
+
+        assert.deepEqual(result.map(note => note.id), [2]);
+
+    });
+
+
+    test("Text search can be combined with tag filtering", () => {
+
+        const result = filterNotes(initialNotes, "javascript", [1], []);
+
+        assert.deepEqual(result.map(note => note.id), [2]);
 
     });
 

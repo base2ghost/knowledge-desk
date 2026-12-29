@@ -19,17 +19,22 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [1/3] Checking app.mjs syntax...
+echo [1/4] Checking app.mjs syntax...
 node --check js\app.mjs
 if errorlevel 1 goto failed
 
 echo.
-echo [2/3] Checking notes.mjs syntax...
+echo [2/4] Checking api.mjs syntax...
+node --check js\api.mjs
+if errorlevel 1 goto failed
+
+echo.
+echo [3/4] Checking notes.mjs syntax...
 node --check js\notes.mjs
 if errorlevel 1 goto failed
 
 echo.
-echo [3/3] Running notes tests...
+echo [4/4] Running notes tests...
 node --test tests\notes.test.mjs
 if errorlevel 1 goto failed
 

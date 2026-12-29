@@ -1,4 +1,3 @@
-
 const API_BASE_URL = "/api/v1";
 
 
@@ -30,8 +29,9 @@ async function request(endpoint, options = {}) {
 }
 
 
-export async function getNotes() {
-    return request("/notes");
+export async function getNotes({ includeTags = false } = {}) {
+    const query = includeTags ? "?include_tags=true" : "";
+    return request(`/notes${query}`);
 }
 
 
@@ -60,6 +60,11 @@ export async function deleteNote(noteId) {
     return request(`/notes/${noteId}`, {
         method: "DELETE"
     });
+}
+
+
+export async function getTags() {
+    return request("/tags");
 }
 
 
