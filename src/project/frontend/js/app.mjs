@@ -32,6 +32,8 @@ const notesList = findElement("#notes-list", "#note-list", ".notes-list", ".note
 const newNoteButton = findElement("#new-note", "#new-note-button", ".new-note-button");
 const searchInput = findElement("#search-input", "#search-notes", "#search");
 const noteCount = findElement("#note-count");
+const sortBySelect = findElement("#notes-sort-by");
+const sortOrderButton = findElement("#notes-sort-order");
 const tagFilters = findElement("#tag-filters");
 const noteForm = findElement("#note-form");
 const titleInput = findElement("#note-title", "#title");
@@ -63,6 +65,8 @@ let isLoading = false;
 let isSaving = false;
 let selectedTags = [];
 let isTagPopoverOpen = false;
+let sortBy = "updated_at";
+let sortOrder = "desc";
 
 // A left-click includes a tag; a right-click excludes it.
 const includedTagIds = new Set();
@@ -306,7 +310,14 @@ function renderNotes() {
         query,
         [...includedTagIds],
         [...excludedTagIds]
-    );
+    ).sort((first, second) => {
+        const firstValue = Date.parse(first[sortBy] ?? "") || 0;
+        const secondValue = Date.parse(second[sortBy] ?? "") || 0;
+        const difference = sortOrder === "asc"
+            ? firstValue - secondValue
+            : secondValue - firstValue;
+        return difference || Number(first.id) - Number(second.id);
+    });
 
     if (noteCount) {
         noteCount.textContent = `${filteredNotes.length} / ${notes.length}`;
@@ -564,7 +575,7 @@ async function loadNotes() {
 
     try {
         const [notesResult, tagsResult] = await Promise.allSettled([
-            getNotes({ includeTags: true }),
+            getNotes({ includeTags: true, sortBy, order: sortOrder }),
             getTags()
         ]);
 
@@ -828,6 +839,18 @@ addTagButton?.addEventListener("click", toggleTagPopover);
 createTagButton?.addEventListener("click", () => addCurrentTag());
 deleteButton?.addEventListener("click", deleteCurrentNote);
 searchInput?.addEventListener("input", renderNotes);
+sortBySelect?.addEventListener("change", () => {
+    sortBy = sortBySelect.value;
+    renderNotes();
+});
+sortOrderButton?.addEventListener("click", () => {
+    sortOrder = sortOrder === "desc" ? "asc" : "desc";
+    const label = sortOrder === "desc" ? "Newest first" : "Oldest first";
+    sortOrderButton.textContent = sortOrder === "desc" ? "↓" : "↑";
+    sortOrderButton.title = label;
+    sortOrderButton.setAttribute("aria-label", label);
+    renderNotes();
+});
 titleInput?.addEventListener("input", markDirty);
 contentInput?.addEventListener("input", markDirty);
 

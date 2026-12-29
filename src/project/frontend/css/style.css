@@ -1282,3 +1282,30 @@ textarea:focus-visible {
         align-self: flex-start;
     }
 }
+
+/* M8.4 — note sorting controls */
+.notes-heading-controls { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sort-label { color: var(--muted); white-space: nowrap; }
+.notes-sort-select, .sort-order-button {
+    min-height: 28px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--sidebar-background); color: var(--ink); font: inherit; font-size: 11px;
+}
+.notes-sort-select { max-width: 112px; padding: 3px 5px; }
+.sort-order-button { width: 28px; padding: 0; cursor: pointer; font-size: 15px; }
+.sort-order-button:hover { background: var(--hover-background); }
+@media (max-width: 420px) {
+    .notes-heading-controls { gap: 4px; }
+    .sort-label { display: none; }
+    .notes-sort-select { max-width: 98px; }
+}
+
+.notes-heading {
+    column-gap: 10px;
+}
+
+.notes-heading > span:first-child {
+    white-space: nowrap;
+}
+
+.notes-sort-select { max-width: 100px; }
+.notes-heading-controls > #note-count { white-space: nowrap; }

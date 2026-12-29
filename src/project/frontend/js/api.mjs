@@ -29,9 +29,10 @@ async function request(endpoint, options = {}) {
 }
 
 
-export async function getNotes({ includeTags = false } = {}) {
-    const query = includeTags ? "?include_tags=true" : "";
-    return request(`/notes${query}`);
+export async function getNotes({ includeTags = false, sortBy = "updated_at", order = "desc" } = {}) {
+    const params = new URLSearchParams({ sort_by: sortBy, order });
+    if (includeTags) params.set("include_tags", "true");
+    return request(`/notes?${params.toString()}`);
 }
 
 

@@ -53,7 +53,14 @@
 
             <div class="notes-heading">
                 <span>Your Notes</span>
-                <span id="note-count" aria-live="polite">0 / 0</span>
+                <div class="notes-heading-controls">
+                    <select id="notes-sort-by" class="notes-sort-select" aria-label="Sort notes by">
+                        <option value="updated_at">Last updated</option>
+                        <option value="created_at">Date created</option>
+                    </select>
+                    <button id="notes-sort-order" class="sort-order-button" type="button" aria-label="Newest first" title="Newest first">↓</button>
+                    <span id="note-count" aria-live="polite">0 / 0</span>
+                </div>
             </div>
 
             <div id="notes-list" class="notes-list"></div>

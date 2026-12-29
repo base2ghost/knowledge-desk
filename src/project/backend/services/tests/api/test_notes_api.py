@@ -35,14 +35,14 @@ def test_notes_include_tags_returns_joined_tag_data(api_client):
     response = api_client.get("/api/v1/notes?include_tags=true")
 
     assert response.status_code == 200
-    assert response.json() == [
-        {
-            "id": note_id,
-            "title": "First note",
-            "content": "Alpha content",
-            "tags": [created_tag.json()],
-        }
-    ]
+    result = response.json()
+    assert len(result) == 1
+    assert result[0]["id"] == note_id
+    assert result[0]["title"] == "First note"
+    assert result[0]["content"] == "Alpha content"
+    assert result[0]["created_at"]
+    assert result[0]["updated_at"]
+    assert result[0]["tags"] == [created_tag.json()]
 
 
 def test_notes_without_include_tags_keeps_legacy_response(api_client):

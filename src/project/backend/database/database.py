@@ -12,8 +12,26 @@ def initialize_database():
             CREATE TABLE IF NOT EXISTS notes (
                 id INTEGER PRIMARY KEY,
                 title TEXT NOT NULL,
-                content TEXT NOT NULL
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
             )
+        """)
+
+        # M8.4 migration for databases created before timestamp support.
+        note_columns = {
+            column["name"]
+            for column in connection.execute("PRAGMA table_info(notes)").fetchall()
+        }
+        if "created_at" not in note_columns:
+            connection.execute("ALTER TABLE notes ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+        if "updated_at" not in note_columns:
+            connection.execute("ALTER TABLE notes ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+
+        connection.execute("""
+            UPDATE notes
+            SET created_at = CASE WHEN created_at = '' THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE strftime('%Y-%m-%dT%H:%M:%fZ', created_at) END,
+                updated_at = CASE WHEN updated_at = '' THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) END
         """)
 
         connection.execute("""

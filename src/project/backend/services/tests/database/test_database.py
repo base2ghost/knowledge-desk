@@ -66,6 +66,8 @@ class TestDatabase:
             "id": 1,
             "title": "Test note",
             "content": "Test content",
+            "created_at": note["created_at"],
+            "updated_at": note["updated_at"],
         }
 
     def test_initialize_database_multiple_times(

@@ -1,5 +1,7 @@
 'API notes endpoint.'
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
@@ -37,58 +39,56 @@ async def get_note(note_id: int) -> dict:
     return dict(note)
 
 @router.get('/notes')
-async def get_notes(include_tags: bool = False) -> list[dict]:
+async def get_notes(
+    include_tags: bool = False,
+    sort_by: str = 'updated_at',
+    order: str = 'desc',
+) -> list[dict]:
+    """Return notes sorted by creation or last-update timestamp."""
 
-    with get_connection() as connection:
-
-        if not include_tags:
-            cursor = connection.execute(
-                'SELECT * FROM notes'
-            )
-
-            return [
-                dict(note)
-                for note in cursor.fetchall()
-            ]
-
-        cursor = connection.execute(
-            '''
-            SELECT
-                notes.id,
-                notes.title,
-                notes.content,
-                tags.id AS tag_id,
-                tags.name AS tag_name
-            FROM notes
-            LEFT JOIN note_tags
-                ON note_tags.note_id = notes.id
-            LEFT JOIN tags
-                ON tags.id = note_tags.tag_id
-            ORDER BY
-                notes.id,
-                tags.name COLLATE NOCASE
-            '''
+    allowed_sort_columns = {'created_at', 'updated_at'}
+    normalized_order = order.lower()
+    if sort_by not in allowed_sort_columns:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='sort_by must be created_at or updated_at',
+        )
+    if normalized_order not in {'asc', 'desc'}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='order must be asc or desc',
         )
 
-        notes_by_id: dict[int, dict] = {}
-
-        for row in cursor.fetchall():
-            note = notes_by_id.setdefault(
-                row['id'],
-                {
-                    'id': row['id'],
-                    'title': row['title'],
-                    'content': row['content'],
-                    'tags': [],
-                },
+    with get_connection() as connection:
+        if not include_tags:
+            cursor = connection.execute(
+                f'SELECT id, title, content FROM notes ORDER BY {sort_by} {normalized_order.upper()}, id ASC'
             )
+            return [dict(note) for note in cursor.fetchall()]
 
+        query = f"""
+            SELECT notes.id, notes.title, notes.content,
+                   notes.created_at, notes.updated_at,
+                   tags.id AS tag_id, tags.name AS tag_name
+            FROM notes
+            LEFT JOIN note_tags ON note_tags.note_id = notes.id
+            LEFT JOIN tags ON tags.id = note_tags.tag_id
+            ORDER BY notes.{sort_by} {normalized_order.upper()},
+                     notes.id ASC, tags.name COLLATE NOCASE
+        """
+        cursor = connection.execute(query)
+        notes_by_id: dict[int, dict] = {}
+        for row in cursor.fetchall():
+            note = notes_by_id.setdefault(row['id'], {
+                'id': row['id'],
+                'title': row['title'],
+                'content': row['content'],
+                'created_at': row['created_at'],
+                'updated_at': row['updated_at'],
+                'tags': [],
+            })
             if row['tag_id'] is not None:
-                note['tags'].append({
-                    'id': row['tag_id'],
-                    'name': row['tag_name'],
-                })
-
+                note['tags'].append({'id': row['tag_id'], 'name': row['tag_name']})
         return list(notes_by_id.values())
 
 @router.post(
@@ -97,14 +97,16 @@ async def get_notes(include_tags: bool = False) -> list[dict]:
 )
 async def create_note(note: NoteInput) -> dict:
 
+    timestamp = datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
+
     with get_connection() as connection:
 
         cursor = connection.execute(
             '''
-            INSERT INTO notes (title, content)
-            VALUES (?, ?)
+            INSERT INTO notes (title, content, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
             ''',
-            (note.title, note.content),
+            (note.title, note.content, timestamp, timestamp),
         )
 
         note_id = cursor.lastrowid
@@ -113,6 +115,8 @@ async def create_note(note: NoteInput) -> dict:
             'id': note_id,
             'title': note.title,
             'content': note.content,
+            'created_at': timestamp,
+            'updated_at': timestamp,
         }
 
 @router.put('/notes/{note_id}')
@@ -121,15 +125,17 @@ async def update_note(
     note: NoteInput
 ) -> dict:
 
+    timestamp = datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
+
     with get_connection() as connection:
 
         cursor = connection.execute(
             '''
             UPDATE notes
-            SET title = ?, content = ?
+            SET title = ?, content = ?, updated_at = ?
             WHERE id = ?
             ''',
-            (note.title, note.content, note_id),
+            (note.title, note.content, timestamp, note_id),
         )
 
         if cursor.rowcount == 0:
@@ -138,10 +144,17 @@ async def update_note(
                 detail='Note not found',
             )
 
+        timestamps = connection.execute(
+            'SELECT created_at, updated_at FROM notes WHERE id = ?',
+            (note_id,),
+        ).fetchone()
+
         return {
             'id': note_id,
             'title': note.title,
             'content': note.content,
+            'created_at': timestamps['created_at'],
+            'updated_at': timestamps['updated_at'],
         }
 
 @router.delete('/notes/{note_id}')
