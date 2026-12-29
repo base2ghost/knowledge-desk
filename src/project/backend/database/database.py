@@ -229,6 +229,14 @@ def remove_tag_from_note(note_id: int, tag_id: int) -> bool:
         if note is None:
             raise LookupError("Note not found")
 
+        tag_exists = connection.execute(
+            "SELECT * FROM tags WHERE id = ?",
+            (tag_id,)
+        ).fetchone()
+
+        if tag_exists is None:
+            raise LookupError("Tag not found")
+
         cursor = connection.execute(
             """
             DELETE FROM note_tags

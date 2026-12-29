@@ -1,6 +1,6 @@
 """Tag endpoints."""
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, status, Response
 from pydantic import BaseModel, Field
 
 from project.backend.database import (
@@ -69,7 +69,10 @@ async def assign_tag(
 )
 async def unassign_tag(note_id: int, tag_id: int) -> Response:
 
+    # tag = None
     try:
+        # tag = get_note_tags(note_id)
+        # print(tag)
         remove_tag_from_note(note_id, tag_id)
 
     except LookupError as error:
@@ -77,15 +80,29 @@ async def unassign_tag(note_id: int, tag_id: int) -> Response:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         )
+    
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+    # return {
+        # 'message': 'Tag has been deleted successfully',
+        # 'deleted_tag': tag
+    # }
 
 
-@router.delete("/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/tags/{tag_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
 async def remove_tag(tag_id: int) -> Response:
+    
     if not delete_tag(tag_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tag not found",
+            detail='Tag not found',
         )
+    
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+    # return {
+        # 'message': 'Tag has been deleted successfully',
+        # 'deleted_tag': tag
+    # }

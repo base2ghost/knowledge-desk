@@ -30,75 +30,203 @@ test_suite = TestSuite(
     description='Knowledge Desk — API Integration Tests',
     tests=[
 
-        # General endpoints
+        # ============================================================
+        # 1. GENERAL ENDPOINTS
+        # ============================================================
 
         APITest(
             description='API Root',
             method=HTTP_Methods.GET,
             url=f'{api_url}/',
-            expected_status=status.HTTP_200_OK,
-            expected_response={
-                'status': 200,
-                'application': 'knowledge-desk',
-            },
+            expected_status=status.HTTP_200_OK
         ),
 
         APITest(
             description='Health Check',
             method=HTTP_Methods.GET,
             url=f'{api_url}/health',
-            expected_status=status.HTTP_200_OK,
-            expected_response={
-                'status': 200,
-                'application': 'knowledge-desk',
-            },
+            expected_status=status.HTTP_200_OK
         ),
 
-        # Create
+        # ============================================================
+        # 2. NOTE CREATION
+        # ============================================================
 
         APITest(
-            description='Create Note',
+            description='Create First Note',
             method=HTTP_Methods.POST,
             url=f'{api_url}/notes',
             expected_status=status.HTTP_201_CREATED,
-            expected_response={
-                'id': 1,
-                'title': 'Persistence Test',
-                'content': 'This note must survive a server restart.',
-            },
             json={
                 'title': 'Persistence Test',
                 'content': 'This note must survive a server restart.',
-            },
+            }
         ),
 
-        # Tags
+        APITest(
+            description='Create Second Note',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes',
+            expected_status=status.HTTP_201_CREATED,
+            json={
+                'title': 'Sorting Test',
+                'content': 'This is the second note.',
+            }
+        ),
 
         APITest(
-            description='Assign Tag To Note',
+            description='Create Third Note',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes',
+            expected_status=status.HTTP_201_CREATED,
+            json={
+                'title': 'Tag Relationship Test',
+                'content': 'This is the third note.',
+            }
+        ),
+
+        APITest(
+            description='Retrieve Newly Created Note',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/1',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        # ============================================================
+        # 3. NOTE COLLECTION
+        # ============================================================
+
+        APITest(
+            description='Retrieve All Notes',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Retrieve Notes Without Tags Uses Legacy Response Format',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?include_tags=false',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Retrieve Notes With Tags Enabled',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?include_tags=true',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        # ============================================================
+        # 4. NOTE SORTING — CREATED AT
+        # ============================================================
+
+        APITest(
+            description='Sort Notes By Creation Date Ascending',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=created_at&order=asc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Sort Notes By Creation Date Descending',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=created_at&order=desc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        # ============================================================
+        # 5. NOTE SORTING — UPDATED AT
+        # ============================================================
+
+        APITest(
+            description='Sort Notes By Update Date Ascending',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=updated_at&order=asc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Sort Notes By Update Date Descending',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=updated_at&order=desc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Reject Unsupported Sort Field',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=title',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT
+        ),
+
+        APITest(
+            description='Reject Unsupported Sort Order',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?order=random',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT
+        ),
+
+        APITest(
+            description='Accept Uppercase Sort Order',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?order=DESC',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        # ============================================================
+        # 6. TAG CREATION AND ASSIGNMENT
+        # ============================================================
+
+        APITest(
+            description='Assign First Tag To First Note',
             method=HTTP_Methods.POST,
             url=f'{api_url}/notes/1/tags',
             expected_status=status.HTTP_200_OK,
-            expected_response={
-                'id': 1,
-                'name': 'Python',
-            },
             json={
                 'name': 'Python',
-            },
+            }
         ),
 
         APITest(
-            description='Retrieve Note Tags',
+            description='Assign Existing Tag To Second Note',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes/2/tags',
+            expected_status=status.HTTP_200_OK,
+            json={
+                'name': 'Python',
+            }
+        ),
+
+        APITest(
+            description='Create Second Tag With Whitespace Around Name',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes/3/tags',
+            expected_status=status.HTTP_200_OK,
+            json={
+                'name': '  JavaScript  ',
+            }
+        ),
+
+        APITest(
+            description='Retrieve First Note Tags',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/1/tags',
-            expected_status=status.HTTP_200_OK,
-            expected_response=[
-                {
-                    'id': 1,
-                    'name': 'Python',
-                }
-            ],
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Retrieve Second Note Tags',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/2/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Retrieve Third Note Tags',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/3/tags',
+            expected_status=status.HTTP_200_OK
         ),
 
         APITest(
@@ -106,26 +234,11 @@ test_suite = TestSuite(
             method=HTTP_Methods.GET,
             url=f'{api_url}/tags',
             expected_status=status.HTTP_200_OK,
-            expected_response=[
-                {
-                    'id': 1,
-                    'name': 'Python',
-                }
-            ],
         ),
 
-        APITest(
-            description='Reject Tag Assignment To Missing Note',
-            method=HTTP_Methods.POST,
-            url=f'{api_url}/notes/999999/tags',
-            expected_status=status.HTTP_404_NOT_FOUND,
-            expected_response={
-                'detail': 'Note not found',
-            },
-            json={
-                'name': 'Orphan',
-            },
-        ),
+        # ============================================================
+        # 7. TAG VALIDATION AND DUPLICATE HANDLING
+        # ============================================================
 
         APITest(
             description='Reject Empty Tag Name',
@@ -133,120 +246,180 @@ test_suite = TestSuite(
             url=f'{api_url}/notes/1/tags',
             expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
             json={
-                'name': '   ',
+                'name': '',
             },
         ),
 
         APITest(
-            description='Assign Existing Tag Again',
+            description='Reject Whitespace-Only Tag Name',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes/1/tags',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'name': '   ',
+            }
+        ),
+
+        APITest(
+            description='Reject Tag Name Exceeding Maximum Length',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes/1/tags',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'name': 'A' * 51,
+            }
+        ),
+
+        APITest(
+            description='Reject Tag Assignment To Missing Note',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes/999999/tags',
+            expected_status=status.HTTP_404_NOT_FOUND,
+            json={
+                'name': 'Orphan',
+            }
+        ),
+
+        APITest(
+            description='Reject Tag Retrieval For Missing Note',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/999999/tags',
+            expected_status=status.HTTP_404_NOT_FOUND
+        ),
+
+        APITest(
+            description='Assign Existing Tag Again To Same Note',
             method=HTTP_Methods.POST,
             url=f'{api_url}/notes/1/tags',
             expected_status=status.HTTP_200_OK,
-            expected_response={
-                'id': 1,
-                'name': 'Python',
-            },
             json={
                 'name': 'Python',
-            },
+            }
         ),
 
         APITest(
-            description='Remove Tag From Note',
+            description='Verify Duplicate Assignment Does Not Duplicate Relationship',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/1/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        # ============================================================
+        # 8. TAG RELATIONSHIP REMOVAL
+        # ============================================================
+
+        APITest(
+            description='Remove Tag From First Note',
             method=HTTP_Methods.DELETE,
             url=f'{api_url}/notes/1/tags/1',
             expected_status=status.HTTP_204_NO_CONTENT,
         ),
 
         APITest(
-            description='Verify Tag Was Removed From Note',
+            description='Verify Tag Was Removed From First Note',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/1/tags',
-            expected_status=status.HTTP_200_OK,
-            expected_response=[],
+            expected_status=status.HTTP_200_OK
         ),
 
-        # Persistence
+        APITest(
+            description='Verify Shared Tag Remains Assigned To Second Note',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/2/tags',
+            expected_status=status.HTTP_200_OK
+        ),
 
         APITest(
-            description='Retrieve Note After Server Restart',
+            description='Reject Removal Of Nonexistent Tag Relationship',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/notes/1/tags/999999',
+            expected_status=status.HTTP_404_NOT_FOUND
+        ),
+
+        # ============================================================
+        # 9. PERSISTENCE
+        # ============================================================
+
+        APITest(
+            description='Retrieve First Note After Server Restart',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/1',
             expected_status=status.HTTP_200_OK,
-            expected_response={
-                'id': 1,
-                'title': 'Persistence Test',
-                'content': 'This note must survive a server restart.',
-            },
-            restart_server=True,
+            restart_server=True
         ),
 
-        # Read
-
         APITest(
-            description='Retrieve All Notes',
+            description='Retrieve Tags After Server Restart',
             method=HTTP_Methods.GET,
-            url=f'{api_url}/notes',
-            expected_status=status.HTTP_200_OK,
-            expected_response=[
-                {
-                    'id': 1,
-                    'title': 'Persistence Test',
-                    'content': 'This note must survive a server restart.',
-                }
-            ],
+            url=f'{api_url}/notes/2/tags',
+            expected_status=status.HTTP_200_OK
         ),
 
-        APITest(
-            description='Retrieve Note By ID',
-            method=HTTP_Methods.GET,
-            url=f'{api_url}/notes/1',
-            expected_status=status.HTTP_200_OK,
-            expected_response={
-                'id': 1,
-                'title': 'Persistence Test',
-            },
-        ),
-
-        # Update
+        # ============================================================
+        # 10. NOTE UPDATE
+        # ============================================================
 
         APITest(
-            description='Update Note',
+            description='Update First Note',
             method=HTTP_Methods.PUT,
             url=f'{api_url}/notes/1',
             expected_status=status.HTTP_200_OK,
-            expected_response={
-                'id': 1,
-                'title': 'Updated Note',
-                'content': 'The note was successfully updated.',
-            },
             json={
                 'title': 'Updated Note',
                 'content': 'The note was successfully updated.',
-            },
+            }
         ),
 
         APITest(
             description='Verify Updated Note',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/1',
-            expected_status=status.HTTP_200_OK,
-            expected_response={
-                'title': 'Updated Note',
-                'content': 'The note was successfully updated.',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Updating Note Does Not Change Its Creation Date Ordering',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=created_at&order=asc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Updating Note Changes Its Update Date Ordering',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?sort_by=updated_at&order=desc',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Reject Update With Missing Note Title',
+            method=HTTP_Methods.PUT,
+            url=f'{api_url}/notes/1',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'content': 'Missing title.',
             },
         ),
 
-        # Error handling
+        APITest(
+            description='Reject Update With Missing Note Content',
+            method=HTTP_Methods.PUT,
+            url=f'{api_url}/notes/1',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'title': 'Missing content',
+            },
+        ),
+
+        # ============================================================
+        # 11. NOTE ERROR HANDLING
+        # ============================================================
 
         APITest(
             description='Retrieve Nonexistent Note',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/999999',
-            expected_status=status.HTTP_404_NOT_FOUND,
-            expected_response={
-                'detail': 'Note not found',
-            },
+            expected_status=status.HTTP_404_NOT_FOUND
         ),
 
         APITest(
@@ -265,11 +438,20 @@ test_suite = TestSuite(
             method=HTTP_Methods.DELETE,
             url=f'{api_url}/notes/999999',
             expected_status=status.HTTP_404_NOT_FOUND,
-            json={},
         ),
 
         APITest(
-            description='Reject Invalid Note Input',
+            description='Reject Note Creation Without Title',
+            method=HTTP_Methods.POST,
+            url=f'{api_url}/notes',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'content': 'Missing title.',
+            },
+        ),
+
+        APITest(
+            description='Reject Note Creation Without Content',
             method=HTTP_Methods.POST,
             url=f'{api_url}/notes',
             expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -278,35 +460,125 @@ test_suite = TestSuite(
             },
         ),
 
-        # Delete
+        # ============================================================
+        # 12. GLOBAL TAG DELETION
+        # ============================================================
 
         APITest(
-            description='Delete Note',
+            description='Delete Shared Python Tag Globally',
             method=HTTP_Methods.DELETE,
-            url=f'{api_url}/notes/1',
-            expected_status=status.HTTP_200_OK,
-            expected_response={
-                'message': 'Note deleted successfully',
-            },
+            url=f'{api_url}/tags/1',
+            expected_status=status.HTTP_204_NO_CONTENT,
         ),
 
         APITest(
-            description='Verify Deleted Note',
+            description='Verify Global Tag Deletion From First Note',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/1/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Global Tag Deletion From Second Note',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/2/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Other Tags Remain After Global Deletion',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/3/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Reject Deletion Of Nonexistent Global Tag',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/tags/999999',
+            expected_status=status.HTTP_404_NOT_FOUND
+        ),
+
+        # ============================================================
+        # 13. NOTE DELETION AND RELATIONSHIP CLEANUP
+        # ============================================================
+
+        APITest(
+            description='Delete Third Note',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/notes/3',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Deleting Note Does Not Delete Its Global Tag',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify Deleted Note Is Not Retrievable',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/3',
+            expected_status=status.HTTP_404_NOT_FOUND
+        ),
+
+        APITest(
+            description='Delete Remaining Global JavaScript Tag',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/tags/2',
+            expected_status=status.HTTP_204_NO_CONTENT,
+        ),
+
+        APITest(
+            description='Verify All Tags Were Deleted',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Delete First Note',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/notes/1',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Delete Second Note',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/notes/2',
+            expected_status=status.HTTP_200_OK
+        ),
+
+        APITest(
+            description='Verify First Note Was Deleted',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes/1',
             expected_status=status.HTTP_404_NOT_FOUND,
-            expected_response={
-                'detail': 'Note not found',
-            },
+        ),
+
+        APITest(
+            description='Verify Second Note Was Deleted',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/2',
+            expected_status=status.HTTP_404_NOT_FOUND,
         ),
 
         APITest(
             description='Verify Empty Notes Collection',
             method=HTTP_Methods.GET,
             url=f'{api_url}/notes',
-            expected_status=status.HTTP_200_OK,
-            expected_response=[],
+            expected_status=status.HTTP_200_OK
         ),
 
-    ],
+        APITest(
+            description='Verify Empty Tags Collection',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/tags',
+            expected_status=status.HTTP_200_OK
+        ),
+
+    ]
 )

@@ -57,7 +57,7 @@ async def run_project(
                 database.DATABASE_PATH = original_database_path
 
                 display(Markdown(
-                    f"### Test __{'Succssful' if OK else 'Failed'}!__\n"
+                    f"### Test __{color_markdown('Succssful!', COLORS.GREEN) if OK else color_markdown('Failed!', COLORS.RED)}__\n"
                     "## API & Database Testing Sequence Finished ."
                 ))
 
@@ -89,13 +89,29 @@ async def run_tests(
 
     results = await test_suite.run(api_server)
 
-    passed = sum(result["passed"] for result in results)
-    failed = len(results) - passed
+    total_tests_number = len(results)
+    passed_number = sum(result['passed'] for result in results)
+    total_tests = str(total_tests_number)
+    if total_tests_number == passed_number:
+        total_tests = color_markdown(total_tests, COLORS.GREEN)
+    else:
+        total_tests = color_markdown(str(total_tests_number), COLORS.YELLOW)
+
+    passed = str(passed_number)
+    if passed_number == total_tests_number:
+        passed = color_markdown(passed, COLORS.GREEN)
+    else:
+        passed = color_markdown(str(passed_number), COLORS.YELLOW)
+    
+    failed_number = total_tests_number - passed_number
+    failed = str(failed_number)
+    if failed_number:
+        failed = color_markdown(failed, COLORS.RED)
 
     display(Markdown(
         f"# {test_suite.description}\n\n"
         f"*Test Stats:*\n"
-        f"- *Total: {len(results)}*\n"
+        f"- *Total: {total_tests}*\n"
         f"- *Passed: {passed}*\n"
         f"- *Failed: {failed}*"
     ))
@@ -106,27 +122,18 @@ async def run_tests(
 
     for result in results:
 
-        icon = "PASS" if result["passed"] else "FAIL"
-
         display(Markdown(
-            f"### [{icon}] {result['description']}:"
-            # f"### {result['description']}"
-        ))
-
-        display(Markdown(
-            "```json\n"
-            + dumps(result, indent=4, ensure_ascii=False)
-            + "\n```"
+            collapsible_test_result(result)
         ))
 
 
-    if failed:
+    if failed_number:
 
         failure_details = []
 
         for result in results:
 
-            if result["passed"]:
+            if result['passed']:
                 continue
 
             details = [
@@ -137,7 +144,7 @@ async def run_tests(
 
             if "error" in result:
                 details.append(
-                    f"Exception: {result['error']}"
+                    f"{color_markdown('Exception', COLORS.RED)}: {result['error']}"
                 )
 
             if "actual_status" in result:
@@ -162,15 +169,47 @@ async def run_tests(
                 "\n".join(details)
             )
 
-        more = failed > 1
+        more = failed_number > 1
         raise RuntimeError(
-            f"{failed} API test{'(s)' if more else ''} failed {f'out of {len(results)}' if more else ''}.\n\n"
-            + "\n\n".join(failure_details)
+            (
+                f"{failed_number} API test{'(s)' if more else ''} failed {f'out of {len(results)}' if more else ''}.\n\n" + "\n\n".join(failure_details),
+                COLORS.RED
+            )
         )
 
     # print("All API integration tests passed successfully.")
 
 
     display(Markdown(
-        "## API integration tests passed successfully."
+        "## API integration tests passed "
+        + color_markdown("successfully.", COLORS.GREEN)
     ))
+
+class COLORS:
+    GREEN = 'lime'
+    RED = 'red'
+    YELLOW = '#edb305'
+
+def collapsible_test_result(result: dict) -> str:
+
+    icon = "✅" if result['passed'] else "❌"
+
+    description = result['description']
+
+    response = dumps(
+        result,
+        indent=4,
+        ensure_ascii=False,
+    )
+
+    return (
+        f'<details>\n'
+        f'<summary>{icon} {description}</summary>\n\n'
+        f'```json\n'
+        f'{response}\n'
+        f'```\n\n'
+        f'</details>'
+    )
+
+def color_markdown(txt: str, color: str):
+    return f'<span style="color: {color};">' + txt + '</span>'
