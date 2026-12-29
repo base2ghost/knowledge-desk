@@ -86,3 +86,8 @@ export async function removeTagFromNote(noteId, tagId) {
         method: "DELETE"
     });
 }
+
+
+export async function deleteTag(tagId) {
+    return request(`/tags/${tagId}`, { method: "DELETE" });
+}

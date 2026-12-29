@@ -5,6 +5,7 @@ from sqlite3 import IntegrityError
 from project.backend.database import (
     add_tag_to_note,
     create_tag,
+    delete_tag,
     get_connection,
     get_note_tags,
     get_tags,
@@ -187,3 +188,17 @@ def test_foreign_keys_are_enforced(database):
                 """,
                 (note_id, 9999),
             )
+
+
+def test_delete_tag_removes_it_globally_from_all_notes(database):
+    first_note_id = create_test_note()
+    second_note_id = create_test_note()
+    tag = create_tag("Shared")
+    add_tag_to_note(first_note_id, tag["id"])
+    add_tag_to_note(second_note_id, tag["id"])
+
+    assert delete_tag(tag["id"]) is True
+    assert delete_tag(tag["id"]) is False
+    assert get_tags() == []
+    assert get_note_tags(first_note_id) == []
+    assert get_note_tags(second_note_id) == []

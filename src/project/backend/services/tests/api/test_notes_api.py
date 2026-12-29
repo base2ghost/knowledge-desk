@@ -63,3 +63,23 @@ def test_notes_without_include_tags_keeps_legacy_response(api_client):
             "content": "Alpha content",
         }
     ]
+
+
+def test_delete_tag_removes_tag_from_every_note(api_client):
+    note_ids = []
+    tag_ids = []
+    for title in ("First", "Second"):
+        note = api_client.post("/api/v1/notes", json={"title": title, "content": ""}).json()
+        note_ids.append(note["id"])
+        tag = api_client.post(f"/api/v1/notes/{note['id']}/tags", json={"name": "shared"}).json()
+        tag_ids.append(tag["id"])
+
+    assert tag_ids[0] == tag_ids[1]
+    response = api_client.delete(f"/api/v1/tags/{tag_ids[0]}")
+    assert response.status_code == 204
+    assert api_client.get("/api/v1/tags").json() == []
+    assert all(not api_client.get(f"/api/v1/notes/{note_id}/tags").json() for note_id in note_ids)
+
+def test_delete_missing_tag_returns_404(api_client):
+    response = api_client.delete("/api/v1/tags/9999")
+    assert response.status_code == 404

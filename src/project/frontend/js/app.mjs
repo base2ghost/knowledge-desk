@@ -5,7 +5,8 @@ import {
     deleteNote,
     getTags,
     addTagToNote,
-    removeTagFromNote
+    removeTagFromNote,
+    deleteTag
 } from "./api.mjs";
 
 import { filterNotes } from "./notes.mjs";
@@ -193,37 +194,81 @@ function renderTagFilters() {
         const tagId = String(tag.id);
         const isIncluded = includedTagIds.has(tagId);
         const isExcluded = excludedTagIds.has(tagId);
+        const item = document.createElement("span");
+        item.className = "tag-filter-item";
 
         const button = document.createElement("button");
         button.type = "button";
         button.className = "tag-filter-chip";
         button.textContent = tag.name;
-        button.dataset.filterState = isIncluded
-            ? "included"
-            : isExcluded
-                ? "excluded"
-                : "none";
+        button.dataset.tagId = tagId;
+        button.dataset.filterState = isIncluded ? "included" : isExcluded ? "excluded" : "none";
         button.setAttribute("aria-pressed", String(isIncluded || isExcluded));
-        button.setAttribute(
-            "aria-label",
-            `${tag.name}: ${isIncluded ? "included" : isExcluded ? "excluded" : "not filtered"}. Left-click to include; right-click to exclude.`
-        );
-        button.title = isIncluded
-            ? "Included — click to clear"
-            : isExcluded
-                ? "Excluded — click to include"
-                : "Left-click to include; right-click to exclude";
-
+        button.setAttribute("aria-label", `${tag.name}: ${isIncluded ? "included" : isExcluded ? "excluded" : "not filtered"}`);
+        button.title = "Click to include; right-click to exclude";
         button.addEventListener("click", () => {
-            toggleTagFilter(tagId, "include");
+            if (window.matchMedia("(max-width: 700px)").matches) {
+                cycleMobileTagFilter(tagId);
+            } else {
+                toggleTagFilter(tagId, "include");
+            }
         });
-
         button.addEventListener("contextmenu", event => {
             event.preventDefault();
             toggleTagFilter(tagId, "exclude");
         });
 
-        tagFilters.append(button);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "tag-filter-delete";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Delete tag ${tag.name} everywhere`);
+        remove.title = `Delete ${tag.name} from all notes`;
+        remove.addEventListener("click", event => {
+            event.stopPropagation();
+            deleteTagGlobally(tag);
+        });
+
+        item.append(button, remove);
+        tagFilters.append(item);
+    }
+}
+
+function cycleMobileTagFilter(tagId) {
+    if (includedTagIds.has(tagId)) {
+        includedTagIds.delete(tagId);
+        excludedTagIds.add(tagId);
+    } else if (excludedTagIds.has(tagId)) {
+        excludedTagIds.delete(tagId);
+    } else {
+        includedTagIds.add(tagId);
+    }
+    renderTagFilters();
+    renderNotes();
+}
+
+async function deleteTagGlobally(tag) {
+    const confirmed = window.confirm(
+        `Delete the tag “${tag.name}” everywhere?\n\nIt will be removed from every note and cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+        await deleteTag(tag.id);
+        const tagId = String(tag.id);
+        allTags = allTags.filter(item => String(item.id) !== tagId);
+        notes = notes.map(note => ({
+            ...note,
+            tags: (note.tags ?? []).filter(item => String(item.id) !== tagId)
+        }));
+        selectedTags = selectedTags.filter(item => String(item.id) !== tagId);
+        includedTagIds.delete(tagId);
+        excludedTagIds.delete(tagId);
+        render();
+        setStatus(`Tag “${tag.name}” deleted everywhere`, "saved");
+    } catch (error) {
+        console.error("Failed to delete tag:", error);
+        setStatus(`Could not delete tag: ${error.message}`, "error");
     }
 }
 
@@ -809,17 +854,50 @@ document.addEventListener("pointerdown", event => {
 
 // Escape first closes the tag picker. A subsequent Escape deselects the note.
 window.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (event.defaultPrevented || event.isComposing) return;
 
-    if (isTagPopoverOpen) {
-        event.preventDefault();
-        setTagPopoverOpen(false, { returnFocus: true });
+    const target = event.target;
+    const isTyping = target instanceof HTMLElement && (
+        target.isContentEditable ||
+        target.matches("input, textarea, select")
+    );
+
+    if (event.key === "Escape") {
+        if (isTagPopoverOpen) {
+            event.preventDefault();
+            setTagPopoverOpen(false, { returnFocus: true });
+        } else if (selectedNoteId !== null || isNewNote) {
+            event.preventDefault();
+            deselectNote();
+        }
         return;
     }
 
-    if (selectedNoteId !== null || isNewNote) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        deselectNote();
+        if (isNewNote || selectedNoteId !== null) saveCurrentNote();
+        return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        startNewNote();
+        return;
+    }
+
+    if (event.key === "Delete" && !isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const focusedFilter = target instanceof Element
+            ? target.closest(".tag-filter-chip")
+            : null;
+        if (focusedFilter) {
+            const tag = allTags.find(item => String(item.id) === focusedFilter.dataset.tagId);
+            if (tag) deleteTagGlobally(tag);
+        } else if (target instanceof Element && target.closest(".tag-filter-item")) {
+            // Focus is inside tag controls; never fall through to deleting a note.
+            return;
+        } else if (selectedNoteId !== null && !isNewNote) {
+            deleteCurrentNote();
+        }
     }
 });
 

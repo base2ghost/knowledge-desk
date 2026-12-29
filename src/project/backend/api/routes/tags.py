@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from project.backend.database import (
     assign_tag_to_note,
+    delete_tag,
     get_note_tags,
     get_tags,
     remove_tag_from_note,
@@ -77,4 +78,14 @@ async def unassign_tag(note_id: int, tag_id: int) -> Response:
             detail=str(error),
         )
 
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_tag(tag_id: int) -> Response:
+    if not delete_tag(tag_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tag not found",
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

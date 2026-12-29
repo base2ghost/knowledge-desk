@@ -220,3 +220,13 @@ def remove_tag_from_note(note_id: int, tag_id: int) -> bool:
         )
 
         return cursor.rowcount > 0
+
+
+def delete_tag(tag_id: int) -> bool:
+    """Delete a tag globally; SQLite cascades its note assignments."""
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM tags WHERE id = ?",
+            (tag_id,),
+        )
+        return cursor.rowcount > 0
