@@ -461,6 +461,56 @@ test_suite = TestSuite(
         ),
 
         # ============================================================
+        # 11.1. INVALID PATH AND QUERY PARAMETERS
+        # ============================================================
+
+        APITest(
+            description='Reject Non-Integer Note ID During Retrieval',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/not-an-integer',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        ),
+
+        APITest(
+            description='Reject Non-Integer Note ID During Update',
+            method=HTTP_Methods.PUT,
+            url=f'{api_url}/notes/not-an-integer',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            json={
+                'title': 'Invalid ID Test',
+                'content': 'This request must be rejected.',
+            },
+        ),
+
+        APITest(
+            description='Reject Non-Integer Note ID During Deletion',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/notes/not-an-integer',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        ),
+
+        APITest(
+            description='Reject Non-Integer Note ID During Tag Retrieval',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes/not-an-integer/tags',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        ),
+
+        APITest(
+            description='Reject Non-Integer Tag ID During Global Deletion',
+            method=HTTP_Methods.DELETE,
+            url=f'{api_url}/tags/not-an-integer',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        ),
+
+        APITest(
+            description='Reject Invalid Include Tags Query Parameter',
+            method=HTTP_Methods.GET,
+            url=f'{api_url}/notes?include_tags=not-a-boolean',
+            expected_status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        ),
+
+        # ============================================================
         # 12. GLOBAL TAG DELETION
         # ============================================================
 
